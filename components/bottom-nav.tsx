@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { House, Plus, ReceiptText } from 'lucide-react'
+import { House, PiggyBank, Plus, ReceiptText, UserRound } from 'lucide-react'
 
 export function BottomNav() {
   const pathname = usePathname()
@@ -11,12 +11,10 @@ export function BottomNav() {
   if (
     pathname.startsWith('/login') ||
     pathname === '/transaksi/baru' ||
-    pathname.endsWith('/edit')
+    pathname.endsWith('/edit') ||
+    pathname.startsWith('/anggaran/atur')
   )
     return null
-
-  const beranda = pathname === '/'
-  const riwayat = pathname.startsWith('/transaksi')
 
   const itemClass = (aktif: boolean) =>
     `flex h-full flex-col items-center justify-center gap-0.5 text-xs ${
@@ -25,10 +23,15 @@ export function BottomNav() {
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-      <div className="mx-auto grid h-16 max-w-lg grid-cols-3 items-center">
-        <Link href="/" className={itemClass(beranda)}>
+      <div className="mx-auto grid h-16 max-w-lg grid-cols-5 items-center">
+        <Link href="/" className={itemClass(pathname === '/')}>
           <House className="size-6" />
           Beranda
+        </Link>
+
+        <Link href="/transaksi" className={itemClass(pathname.startsWith('/transaksi'))}>
+          <ReceiptText className="size-6" />
+          Riwayat
         </Link>
 
         <div className="flex justify-center">
@@ -41,9 +44,14 @@ export function BottomNav() {
           </Link>
         </div>
 
-        <Link href="/transaksi" className={itemClass(riwayat)}>
-          <ReceiptText className="size-6" />
-          Riwayat
+        <Link href="/anggaran" className={itemClass(pathname.startsWith('/anggaran'))}>
+          <PiggyBank className="size-6" />
+          Anggaran
+        </Link>
+
+        <Link href="/akun" className={itemClass(pathname.startsWith('/akun'))}>
+          <UserRound className="size-6" />
+          Akun
         </Link>
       </div>
     </nav>
