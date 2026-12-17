@@ -13,6 +13,9 @@ export type FilterParams = {
   semua?: string
 }
 
+type Tipe = 'income' | 'expense' | 'transfer'
+const TIPE_VALID: Tipe[] = ['income', 'expense', 'transfer']
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 // Baca dan bersihkan parameter dari alamat halaman
@@ -20,10 +23,7 @@ export function bacaFilter(sp: FilterParams) {
   const bulan = validBulan(sp.bulan)
 
   const q = (sp.q ?? '').trim().slice(0, 100)
-  const tipe =
-    sp.tipe === 'income' || sp.tipe === 'expense' || sp.tipe === 'transfer'
-      ? sp.tipe
-      : undefined
+  const tipe: Tipe | undefined = TIPE_VALID.find((t) => t === sp.tipe)
   const akun = sp.akun && UUID.test(sp.akun) ? sp.akun : undefined
   const kategori =
     sp.kategori === 'none'
