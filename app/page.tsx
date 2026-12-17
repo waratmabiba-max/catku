@@ -6,6 +6,7 @@ import { MonthNav } from '@/components/month-nav'
 import { TransactionRow } from '@/components/transaction-row'
 import { geser, validBulan } from '@/lib/bulan'
 import { rupiah, sapaan } from '@/lib/format'
+import { prosesBerulang } from '@/lib/berulang'
 
 const WARNA = ['#4a6fa5', '#2a9d8f', '#8a4f7d', '#7a8b3a', '#5a54a3']
 const WARNA_LAINNYA = '#9aa8a1'
@@ -29,7 +30,9 @@ export default async function Home({
   const supabase = await createClient()
   const { data: auth } = await supabase.auth.getClaims()
   const userId = auth?.claims.sub ?? ''
-
+  
+  await prosesBerulang(supabase)
+  
   const [
     { data: saldo },
     { data: transaksi },

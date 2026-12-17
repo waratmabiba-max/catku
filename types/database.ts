@@ -121,6 +121,81 @@ export type Database = {
         }
         Relationships: []
       }
+      recurring_transactions: {
+        Row: {
+          account_id: string
+          aktif: boolean
+          berikutnya: string
+          category_id: string | null
+          created_at: string
+          dibuat_oleh: string
+          frekuensi: Database["public"]["Enums"]["frekuensi_berulang"]
+          hari: number
+          id: string
+          jumlah: number
+          nama: string
+          tipe: Database["public"]["Enums"]["tipe_transaksi"]
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          aktif?: boolean
+          berikutnya: string
+          category_id?: string | null
+          created_at?: string
+          dibuat_oleh?: string
+          frekuensi: Database["public"]["Enums"]["frekuensi_berulang"]
+          hari: number
+          id?: string
+          jumlah: number
+          nama: string
+          tipe: Database["public"]["Enums"]["tipe_transaksi"]
+        }
+        Update: {
+          account_id?: string
+          aktif?: boolean
+          berikutnya?: string
+          category_id?: string | null
+          created_at?: string
+          dibuat_oleh?: string
+          frekuensi?: Database["public"]["Enums"]["frekuensi_berulang"]
+          hari?: number
+          id?: string
+          jumlah?: number
+          nama?: string
+          tipe?: Database["public"]["Enums"]["tipe_transaksi"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recurring_transactions_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "account_balances"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recurring_transactions_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recurring_transactions_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recurring_transactions_dibuat_oleh_fkey"
+            columns: ["dibuat_oleh"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       transactions: {
         Row: {
           account_id: string
@@ -130,6 +205,7 @@ export type Database = {
           dicatat_oleh: string
           id: string
           jumlah: number
+          recurring_id: string | null
           tanggal: string
           tipe: Database["public"]["Enums"]["tipe_transaksi"]
           transfer_ke_id: string | null
@@ -143,6 +219,7 @@ export type Database = {
           dicatat_oleh?: string
           id?: string
           jumlah: number
+          recurring_id?: string | null
           tanggal?: string
           tipe: Database["public"]["Enums"]["tipe_transaksi"]
           transfer_ke_id?: string | null
@@ -155,6 +232,7 @@ export type Database = {
           dicatat_oleh?: string
           id?: string
           jumlah?: number
+          recurring_id?: string | null
           tanggal?: string
           tipe?: Database["public"]["Enums"]["tipe_transaksi"]
           transfer_ke_id?: string | null
@@ -189,6 +267,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "transactions_recurring_id_fkey"
+            columns: ["recurring_id"]
+            isOneToOne: false
+            referencedRelation: "recurring_transactions"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "transactions_transfer_ke_id_fkey"
             columns: ["transfer_ke_id"]
             isOneToOne: false
@@ -217,9 +302,13 @@ export type Database = {
       }
     }
     Functions: {
-      [_ in never]: never
+      proses_transaksi_berulang: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
     }
     Enums: {
+      frekuensi_berulang: "weekly" | "monthly"
       tipe_kategori: "income" | "expense"
       tipe_rekening: "cash" | "bank" | "ewallet" | "kartu_kredit"
       tipe_transaksi: "income" | "expense" | "transfer"
@@ -350,6 +439,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      frekuensi_berulang: ["weekly", "monthly"],
       tipe_kategori: ["income", "expense"],
       tipe_rekening: ["cash", "bank", "ewallet", "kartu_kredit"],
       tipe_transaksi: ["income", "expense", "transfer"],

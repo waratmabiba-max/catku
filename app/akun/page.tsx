@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ChevronRight, Download, LogOut, Tags, Wallet } from 'lucide-react'
+import { ChevronRight, Download, LogOut, Repeat, Tags, Wallet } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { logout } from '@/app/login/actions'
 import { PageHeader } from '@/components/page-header'
@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/page-header'
 const MENU = [
   { href: '/akun/kategori', label: 'Kategori', ket: 'Tambah dan ubah kategori', icon: Tags },
   { href: '/akun/rekening', label: 'Rekening', ket: 'Kelola rekening dan saldo awal', icon: Wallet },
+  { href: '/akun/berulang', label: 'Transaksi berulang', ket: 'Tagihan dan pemasukan rutin', icon: Repeat },
 ]
 
 export default async function AkunPage() {
