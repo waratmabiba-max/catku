@@ -1,54 +1,29 @@
 import Link from 'next/link'
-import { ChevronDown, Search } from 'lucide-react'
+import { ChevronDown, Download, Search } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { MonthNav } from '@/components/month-nav'
 import { PageHeader } from '@/components/page-header'
 import { TransactionRow } from '@/components/transaction-row'
-import { geser, validBulan } from '@/lib/bulan'
 import { labelHari, rupiah } from '@/lib/format'
 import { fieldClass } from '@/lib/ui'
+import {
+  bacaFilter,
+  buatQuery,
+  jumlahFilterAktif,
+  type FilterParams,
+} from '@/lib/transaksi-filter'
 
-type SearchParams = {
-  bulan?: string
-  q?: string
-  tipe?: string
-  akun?: string
-  kategori?: string
-  oleh?: string
-  semua?: string
-}
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const BATAS_SEMUA = 300
 
 export default async function TransaksiPage({
   searchParams,
 }: {
-  searchParams: Promise<SearchParams>
+  searchParams: Promise<FilterParams>
 }) {
-  const sp = await searchParams
+  const f = bacaFilter(await searchParams)
+  const { bulan, q, tipe, akun, kategori, oleh, semua } = f
 
-  const bulan = validBulan(sp.bulan)
-  const awal = `${bulan}-01`
-  const akhir = `${geser(bulan, 1)}-01`
-
-  // Baca dan bersihkan parameter filter
-  const q = (sp.q ?? '').trim().slice(0, 100)
-  const tipe =
-    sp.tipe === 'income' || sp.tipe === 'expense' || sp.tipe === 'transfer'
-      ? sp.tipe
-      : undefined
-  const akun = sp.akun && UUID.test(sp.akun) ? sp.akun : undefined
-  const kategori =
-    sp.kategori === 'none'
-      ? 'none'
-      : sp.kategori && UUID.test(sp.kategori)
-        ? sp.kategori
-        : undefined
-  const oleh = sp.oleh && UUID.test(sp.oleh) ? sp.oleh : undefined
-  const semua = sp.semua === '1'
-
-  const jumlahFilter = [tipe, akun, kategori, oleh, semua].filter(Boolean).length
+  const jumlahFilter = jumlahFilterAktif(f)
   const filterAktif = jumlahFilter > 0 || q !== ''
 
   const supabase = await createClient()
@@ -60,35 +35,7 @@ export default async function TransaksiPage({
     supabase.from('profiles').select('id, nama').order('nama'),
   ])
 
-  // Susun query transaksi
-  let query = supabase.from('transactions').select('*')
-  if (!semua) query = query.gte('tanggal', awal).lt('tanggal', akhir)
-  if (tipe) query = query.eq('tipe', tipe)
-  if (kategori === 'none') query = query.is('category_id', null)
-  else if (kategori) query = query.eq('category_id', kategori)
-  if (oleh) query = query.eq('dicatat_oleh', oleh)
-
-  /// Setiap kelompok "atau" dipasang lewat .or(); beberapa .or() otomatis digabung "dan"
-  const grup: string[] = []
-
-  // Kata kunci: cocok dengan catatan ATAU nama kategori
-  const kata = q.replace(/[,()"\\%*_]/g, ' ').replace(/\s+/g, ' ').trim()
-  if (kata) {
-    const idKategori = (categories ?? [])
-      .filter((c) => c.nama.toLowerCase().includes(kata.toLowerCase()))
-      .map((c) => c.id)
-
-    const syarat = [`catatan.ilike."*${kata}*"`]
-    if (idKategori.length > 0) syarat.push(`category_id.in.(${idKategori.join(',')})`)
-    grup.push(syarat.join(','))
-  }
-
-  // Rekening: transaksi dari rekening itu ATAU transfer masuk ke rekening itu
-  if (akun) grup.push(`account_id.eq.${akun},transfer_ke_id.eq.${akun}`)
-
-  for (const g of grup) query = query.or(g)
-
-  let urut = query
+  let urut = buatQuery(supabase, f, categories ?? [])
     .order('tanggal', { ascending: false })
     .order('created_at', { ascending: false })
   if (semua) urut = urut.limit(BATAS_SEMUA)
@@ -119,6 +66,22 @@ export default async function TransaksiPage({
 
   const paramFilter = { q, tipe, akun, kategori, oleh }
   const resetHref = `/transaksi?bulan=${bulan}`
+
+  // Alamat unduhan CSV mengikuti filter yang sedang aktif
+  const eksporParams = new URLSearchParams()
+  if (!semua) eksporParams.set('bulan', bulan)
+  if (q) eksporParams.set('q', q)
+  if (tipe) eksporParams.set('tipe', tipe)
+  if (akun) eksporParams.set('akun', akun)
+  if (kategori) eksporParams.set('kategori', kategori)
+  if (oleh) eksporParams.set('oleh', oleh)
+  if (semua) eksporParams.set('semua', '1')
+  const eksporHref = `/transaksi/ekspor?${eksporParams.toString()}`
+  const eksporLabel = semua
+    ? 'Unduh CSV (semua bulan)'
+    : filterAktif
+      ? 'Unduh CSV hasil filter'
+      : 'Unduh CSV bulan ini'
 
   return (
     <main>
@@ -246,6 +209,18 @@ export default async function TransaksiPage({
         {/* Navigasi bulan (disembunyikan saat mencari di semua bulan) */}
         {!semua && <MonthNav bulan={bulan} basePath="/transaksi" params={paramFilter} />}
 
+        {/* Unduh CSV (tautan biasa agar tidak diprefetch) */}
+        <div className="flex justify-end">
+          <a
+            href={eksporHref}
+            download
+            className="inline-flex h-10 items-center gap-2 rounded-full border border-input bg-card px-4 text-sm font-medium"
+          >
+            <Download className="size-4" />
+            {eksporLabel}
+          </a>
+        </div>
+
         {/* Ringkasan hasil saringan */}
         {filterAktif && (
           <div className="space-y-1.5 rounded-2xl bg-card p-4 ring-1 ring-border">
@@ -263,7 +238,7 @@ export default async function TransaksiPage({
             </div>
             {semua && rows.length >= BATAS_SEMUA && (
               <p className="text-xs text-muted-foreground">
-                Menampilkan {BATAS_SEMUA} transaksi terbaru. Persempit pencarian untuk hasil lebih tepat.
+                Menampilkan {BATAS_SEMUA} transaksi terbaru. Unduh CSV untuk mendapatkan semuanya.
               </p>
             )}
           </div>

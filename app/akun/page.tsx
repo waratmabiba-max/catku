@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ChevronRight, LogOut, Tags, Wallet } from 'lucide-react'
+import { ChevronRight, Download, LogOut, Tags, Wallet } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { logout } from '@/app/login/actions'
 import { PageHeader } from '@/components/page-header'
@@ -58,6 +58,27 @@ export default async function AkunPage() {
               )
             })}
           </ul>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="px-1 text-sm font-semibold text-muted-foreground">Data</h2>
+          <div className="overflow-hidden rounded-2xl bg-card ring-1 ring-border">
+            <a
+              href="/transaksi/ekspor?semua=1"
+              download
+              className="flex items-center gap-3 px-4 py-3.5"
+            >
+              <span className="grid size-10 place-items-center rounded-full bg-pine/10 text-pine">
+                <Download className="size-5" />
+              </span>
+              <span className="flex-1">
+                <span className="block font-semibold">Unduh semua transaksi</span>
+                <span className="block text-sm text-muted-foreground">
+                  File CSV untuk cadangan dan laporan
+                </span>
+              </span>
+            </a>
+          </div>
         </section>
 
         <form action={logout}>
