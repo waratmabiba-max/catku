@@ -7,8 +7,14 @@ import { TransactionRow } from '@/components/transaction-row'
 import { geser, validBulan } from '@/lib/bulan'
 import { rupiah, sapaan } from '@/lib/format'
 
-const WARNA = ['#0f4c3a', '#e8a317', '#2a9d8f', '#c2412d', '#4a6fa5']
+const WARNA = ['#4a6fa5', '#2a9d8f', '#8a4f7d', '#7a8b3a', '#5a54a3']
 const WARNA_LAINNYA = '#9aa8a1'
+
+function warnaBar(persen: number) {
+  if (persen >= 100) return 'bg-expense'
+  if (persen >= 80) return 'bg-marigold'
+  return 'bg-pine'
+}
 
 export default async function Home({
   searchParams,
@@ -24,20 +30,27 @@ export default async function Home({
   const { data: auth } = await supabase.auth.getClaims()
   const userId = auth?.claims.sub ?? ''
 
-  const [{ data: saldo }, { data: transaksi }, { data: categories }, { data: accounts }, { data: profiles }] =
-    await Promise.all([
-      supabase.from('account_balances').select('*'),
-      supabase
-        .from('transactions')
-        .select('*')
-        .gte('tanggal', awal)
-        .lt('tanggal', akhir)
-        .order('tanggal', { ascending: false })
-        .order('created_at', { ascending: false }),
-      supabase.from('categories').select('id, nama'),
-      supabase.from('accounts').select('id, nama'),
-      supabase.from('profiles').select('id, nama'),
-    ])
+  const [
+    { data: saldo },
+    { data: transaksi },
+    { data: categories },
+    { data: accounts },
+    { data: profiles },
+    { data: budgets },
+  ] = await Promise.all([
+    supabase.from('account_balances').select('*'),
+    supabase
+      .from('transactions')
+      .select('*')
+      .gte('tanggal', awal)
+      .lt('tanggal', akhir)
+      .order('tanggal', { ascending: false })
+      .order('created_at', { ascending: false }),
+    supabase.from('categories').select('id, nama'),
+    supabase.from('accounts').select('id, nama'),
+    supabase.from('profiles').select('id, nama'),
+    supabase.from('budgets').select('category_id, batas').eq('bulan', awal),
+  ])
 
   const rows = transaksi ?? []
   const namaKategori = new Map(categories?.map((c) => [c.id, c.nama]))
@@ -70,10 +83,30 @@ export default async function Home({
     .sort((a, b) => b.total - a.total)
 
   const top = rincian.slice(0, 5)
-  const sisa = rincian.slice(5).reduce((s, r) => s + r.total, 0)
-  const segmen = sisa > 0 ? [...top, { nama: 'Lainnya', total: sisa }] : top
+  const sisaLain = rincian.slice(5).reduce((s, r) => s + r.total, 0)
+  const segmen = sisaLain > 0 ? [...top, { nama: 'Lainnya', total: sisaLain }] : top
   const warnaSegmen = (nama: string, i: number) =>
     nama === 'Lainnya' ? WARNA_LAINNYA : WARNA[i]
+
+  // Ringkasan anggaran bulan terpilih
+  const batasMap = new Map(budgets?.map((b) => [b.category_id, Number(b.batas)] as const))
+  let totalBatas = 0
+  let totalPakai = 0
+  const perhatian: { nama: string; pakai: number; batas: number; persen: number }[] = []
+
+  for (const [id, batas] of batasMap) {
+    const pakai = perKategori.get(id) ?? 0
+    totalBatas += batas
+    totalPakai += pakai
+    const persen = batas > 0 ? (pakai / batas) * 100 : 0
+    if (persen >= 80) {
+      perhatian.push({ nama: namaKategori.get(id) ?? '-', pakai, batas, persen })
+    }
+  }
+  perhatian.sort((a, b) => b.persen - a.persen)
+
+  const sisaAnggaran = totalBatas - totalPakai
+  const persenAnggaran = totalBatas > 0 ? (totalPakai / totalBatas) * 100 : 0
 
   const selisih = pemasukan - pengeluaran
   const totalSaldo = saldo?.reduce((s, a) => s + Number(a.saldo ?? 0), 0) ?? 0
@@ -148,9 +181,90 @@ export default async function Home({
         </div>
       </section>
 
+      {/* Ringkasan anggaran */}
+      <section className="px-4">
+        {batasMap.size === 0 ? (
+          <Link
+            href={`/anggaran/atur?bulan=${bulan}`}
+            className="block rounded-2xl bg-card p-4 ring-1 ring-border"
+          >
+            <p className="font-semibold">Belum ada anggaran bulan ini</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              Atur batas pengeluaran per kategori supaya mudah dipantau.
+            </p>
+            <span className="mt-3 inline-block rounded-full bg-pine px-4 py-2 text-sm font-semibold text-white">
+              Atur anggaran
+            </span>
+          </Link>
+        ) : (
+          <div className="space-y-3 rounded-2xl bg-card p-4 ring-1 ring-border">
+            <div className="flex items-center justify-between">
+              <h2 className="font-semibold">Anggaran</h2>
+              <Link href={`/anggaran?bulan=${bulan}`} className="text-sm font-medium text-pine">
+                Lihat
+              </Link>
+            </div>
+
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="text-sm text-muted-foreground">
+                {sisaAnggaran >= 0 ? 'Sisa anggaran' : 'Melebihi anggaran'}
+              </p>
+              <p
+                className={`text-2xl font-bold tabular-nums ${
+                  sisaAnggaran < 0 ? 'text-expense' : ''
+                }`}
+              >
+                {rupiah(Math.abs(sisaAnggaran))}
+              </p>
+            </div>
+
+            <div className="h-2.5 overflow-hidden rounded-full bg-muted">
+              <div
+                className={`h-full rounded-full ${warnaBar(persenAnggaran)}`}
+                style={{ width: `${Math.min(100, persenAnggaran)}%` }}
+              />
+            </div>
+
+            <p className="text-xs text-muted-foreground">
+              Terpakai {rupiah(totalPakai)} dari {rupiah(totalBatas)} ({Math.round(persenAnggaran)}%)
+            </p>
+
+            {perhatian.length > 0 && (
+              <div className="space-y-2 border-t pt-3">
+                <p className="text-sm font-semibold">Perlu perhatian</p>
+                <ul className="space-y-2">
+                  {perhatian.slice(0, 3).map((p) => (
+                    <li key={p.nama} className="flex items-center justify-between gap-3 text-sm">
+                      <span className="min-w-0 flex-1 truncate">{p.nama}</span>
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {rupiah(p.pakai)} dari {rupiah(p.batas)}
+                      </span>
+                      <span
+                        className={`w-12 rounded-full py-0.5 text-center text-xs font-bold ${
+                          p.persen >= 100
+                            ? 'bg-expense/10 text-expense'
+                            : 'bg-marigold/25 text-foreground'
+                        }`}
+                      >
+                        {Math.round(p.persen)}%
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
       {/* Pengeluaran per kategori */}
       <section className="space-y-3 px-4">
-        <h2 className="font-semibold">Pengeluaran per kategori</h2>
+        <div>
+  <h2 className="font-semibold">Komposisi pengeluaran</h2>
+  <p className="text-xs text-muted-foreground">
+    Persentase dari total pengeluaran bulan ini
+  </p>
+</div>
 
         {segmen.length === 0 ? (
           <p className="rounded-2xl bg-card p-4 text-sm text-muted-foreground ring-1 ring-border">
