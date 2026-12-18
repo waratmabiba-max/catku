@@ -56,7 +56,7 @@ export default async function Home({
       .order('tanggal', { ascending: false })
       .order('created_at', { ascending: false }),
     supabase.from('categories').select('id, nama'),
-    supabase.from('accounts').select('id, nama'),
+    supabase.from('accounts').select('id, nama, tipe'),
     supabase.from('profiles').select('id, nama'),
     supabase.from('budgets').select('category_id, batas').eq('bulan', awal),
     supabase.rpc('ringkasan_bulanan', { dari: awalTren, sampai: akhir }),
@@ -68,6 +68,16 @@ export default async function Home({
   const namaRekening = new Map(accounts?.map((a) => [a.id, a.nama]))
   const namaOrang = new Map(profiles?.map((p) => [p.id, p.nama]))
   const namaSaya = namaOrang.get(userId)
+
+  // Untuk peringatan saldo kurang: saldo saat ini per rekening,
+  // dan rekening kartu kredit (tidak diperiksa)
+  const saldoMap = new Map<string, number>()
+  for (const s of saldo ?? []) {
+    if (s.id) saldoMap.set(s.id, Number(s.saldo ?? 0))
+  }
+  const kartuKredit = new Set(
+    (accounts ?? []).filter((a) => a.tipe === 'kartu_kredit').map((a) => a.id)
+  )
 
   // Ringkasan bulan terpilih (transfer tidak dihitung)
   let pemasukan = 0
@@ -171,7 +181,13 @@ export default async function Home({
       {/* Akan datang (selalu dihitung dari hari ini) */}
       {mendatang.length > 0 && (
         <section className="px-4">
-          <UpcomingBills items={mendatang} hariIni={hariIniWib()} rekening={namaRekening} />
+          <UpcomingBills
+            items={mendatang}
+            hariIni={hariIniWib()}
+            rekening={namaRekening}
+            saldo={saldoMap}
+            abaikan={kartuKredit}
+          />
         </section>
       )}
 
