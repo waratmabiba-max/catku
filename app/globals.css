@@ -154,7 +154,53 @@
   --color-income: #1e7a52;
   --color-expense: #c2412d;
 }
+/* ===== Mode gelap ===== */
+.dark {
+  color-scheme: dark;
+  --background: #0e1512;
+  --foreground: #e8efea;
+  --card: #161f1b;
+  --card-foreground: #e8efea;
+  --popover: #161f1b;
+  --popover-foreground: #e8efea;
+  --primary: #3aa17c;
+  --primary-foreground: #07140f;
+  --secondary: #1f2b26;
+  --secondary-foreground: #e8efea;
+  --muted: #1f2b26;
+  --muted-foreground: #9bb0a5;
+  --accent: #1f2b26;
+  --accent-foreground: #e8efea;
+  --border: #26342e;
+  --input: #34463e;
+  --ring: #3aa17c;
+}
 
+/* Warna khusus aplikasi di mode gelap */
+.dark .bg-pine {
+  background-color: #1b6b50;
+}
+.dark .text-pine {
+  color: #52c498;
+}
+.dark .text-income {
+  color: #4cc38a;
+}
+.dark .text-expense {
+  color: #f0806e;
+}
+.dark .bg-pine\/10 {
+  background-color: rgb(82 196 152 / 0.16);
+}
+.dark .bg-income\/10 {
+  background-color: rgb(76 195 138 / 0.16);
+}
+.dark .bg-expense\/10 {
+  background-color: rgb(240 128 110 / 0.16);
+}
+.dark input[type='checkbox'] {
+  accent-color: #3aa17c;
+}
 html {
   -webkit-tap-highlight-color: transparent;
 }

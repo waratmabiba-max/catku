@@ -3,10 +3,12 @@ import { LogOut, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { logout } from './login/actions'
 import { DeltaChip } from '@/components/delta-chip'
+import { DeltaKecil } from '@/components/delta-kecil'
 import { MonthNav } from '@/components/month-nav'
 import { TransactionRow } from '@/components/transaction-row'
 import { TrendChart, type TitikTren } from '@/components/trend-chart'
 import { UpcomingBills } from '@/components/upcoming-bills'
+import { pengeluaranPerKategori } from '@/lib/banding'
 import { bulanSekarang, geser, labelBulan, validBulan } from '@/lib/bulan'
 import { rupiah, sapaan } from '@/lib/format'
 import { ambilMendatang, hariIniWib, prosesBerulang, tambahHari } from '@/lib/berulang'
@@ -62,6 +64,7 @@ export default async function Home({
     { data: tren },
     { data: banding },
     mendatang,
+    perKategoriLalu,
   ] = await Promise.all([
     supabase.from('account_balances').select('*'),
     supabase
@@ -78,6 +81,7 @@ export default async function Home({
     supabase.rpc('ringkasan_bulanan', { dari: awalTren, sampai: akhir }),
     supabase.rpc('ringkasan_bulanan', { dari: awalLalu, sampai: akhirBanding }),
     ambilMendatang(supabase, 7),
+    pengeluaranPerKategori(supabase, awalLalu, akhirBanding),
   ])
 
   const rows = transaksi ?? []
@@ -118,18 +122,35 @@ export default async function Home({
   const pemasukanLalu = Number(barisLalu?.pemasukan ?? 0)
   const pengeluaranLalu = Number(barisLalu?.pengeluaran ?? 0)
 
+  // Perbandingan per kategori hanya ditampilkan kalau ada data pembanding
+  const totalLaluKategori = [...perKategoriLalu.values()].reduce((s, v) => s + v, 0)
+  const tampilBanding = !masaDepan && totalLaluKategori > 0
+
   const rincian = [...perKategori.entries()]
     .map(([id, total]) => ({
+      id,
       nama: id === 'none' ? 'Tanpa kategori' : (namaKategori.get(id) ?? '-'),
       total,
+      lalu: perKategoriLalu.get(id) ?? 0,
     }))
     .sort((a, b) => b.total - a.total)
 
   const top = rincian.slice(0, 5)
-  const sisaLain = rincian.slice(5).reduce((s, r) => s + r.total, 0)
-  const segmen = sisaLain > 0 ? [...top, { nama: 'Lainnya', total: sisaLain }] : top
+  const sisa = rincian.slice(5)
+  const sisaLain = sisa.reduce((s, r) => s + r.total, 0)
+  const sisaLainLalu = sisa.reduce((s, r) => s + r.lalu, 0)
+  const segmen =
+    sisaLain > 0
+      ? [...top, { id: 'lainnya', nama: 'Lainnya', total: sisaLain, lalu: sisaLainLalu }]
+      : top
   const warnaSegmen = (nama: string, i: number) =>
     nama === 'Lainnya' ? WARNA_LAINNYA : WARNA[i]
+
+  // Kategori dengan kenaikan rupiah terbesar dibanding periode lalu
+  const kenaikan = rincian
+    .map((r) => ({ nama: r.nama, selisih: r.total - r.lalu }))
+    .filter((r) => r.selisih > 0)
+    .sort((a, b) => b.selisih - a.selisih)[0]
 
   // Ringkasan anggaran bulan terpilih
   const batasMap = new Map(budgets?.map((b) => [b.category_id, Number(b.batas)] as const))
@@ -343,11 +364,26 @@ export default async function Home({
 
       {/* Komposisi pengeluaran */}
       <section className="space-y-3 px-4">
-        <div>
+        <div className="space-y-1">
           <h2 className="font-semibold">Komposisi pengeluaran</h2>
           <p className="text-xs text-muted-foreground">
             Persentase dari total pengeluaran bulan ini
           </p>
+          {tampilBanding && (
+            <p className="text-xs">
+              {kenaikan ? (
+                <>
+                  <span className="text-muted-foreground">Kenaikan terbesar: </span>
+                  <span className="font-semibold text-expense">
+                    {kenaikan.nama} (+{rupiah(kenaikan.selisih)})
+                  </span>
+                </>
+              ) : (
+                <span className="font-semibold text-income">Tidak ada kategori yang naik</span>
+              )}
+              <span className="text-muted-foreground"> dibanding {konteksBanding}</span>
+            </p>
+          )}
         </div>
 
         {segmen.length === 0 ? (
@@ -359,7 +395,7 @@ export default async function Home({
             <div className="flex h-3 gap-0.5 overflow-hidden rounded-full">
               {segmen.map((s, i) => (
                 <div
-                  key={s.nama}
+                  key={s.id}
                   style={{
                     width: `${(s.total / pengeluaran) * 100}%`,
                     backgroundColor: warnaSegmen(s.nama, i),
@@ -367,14 +403,17 @@ export default async function Home({
                 />
               ))}
             </div>
-            <ul className="space-y-2.5">
+            <ul className="space-y-3">
               {segmen.map((s, i) => (
-                <li key={s.nama} className="flex items-center gap-3 text-sm">
+                <li key={s.id} className="flex items-center gap-3 text-sm">
                   <span
                     className="size-3 shrink-0 rounded-full"
                     style={{ backgroundColor: warnaSegmen(s.nama, i) }}
                   />
-                  <span className="flex-1 truncate">{s.nama}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate">{s.nama}</p>
+                    {tampilBanding && <DeltaKecil sekarang={s.total} lalu={s.lalu} />}
+                  </div>
                   <span className="font-semibold tabular-nums">{rupiah(s.total)}</span>
                   <span className="w-10 text-right text-muted-foreground tabular-nums">
                     {Math.round((s.total / pengeluaran) * 100)}%

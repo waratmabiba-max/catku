@@ -3,6 +3,7 @@ import { ChevronRight, Download, LogOut, Repeat, Tags, Wallet } from 'lucide-rea
 import { createClient } from '@/lib/supabase/server'
 import { logout } from '@/app/login/actions'
 import { PageHeader } from '@/components/page-header'
+import { ThemePicker } from '@/components/theme-picker'
 
 const MENU = [
   { href: '/akun/kategori', label: 'Kategori', ket: 'Tambah dan ubah kategori', icon: Tags },
@@ -59,6 +60,11 @@ export default async function AkunPage() {
               )
             })}
           </ul>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="px-1 text-sm font-semibold text-muted-foreground">Tampilan</h2>
+          <ThemePicker />
         </section>
 
         <section className="space-y-2">
