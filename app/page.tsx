@@ -2,13 +2,14 @@ import Link from 'next/link'
 import { LogOut, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { logout } from './login/actions'
+import { DeltaChip } from '@/components/delta-chip'
 import { MonthNav } from '@/components/month-nav'
 import { TransactionRow } from '@/components/transaction-row'
 import { TrendChart, type TitikTren } from '@/components/trend-chart'
 import { UpcomingBills } from '@/components/upcoming-bills'
-import { geser, validBulan } from '@/lib/bulan'
+import { bulanSekarang, geser, labelBulan, validBulan } from '@/lib/bulan'
 import { rupiah, sapaan } from '@/lib/format'
-import { ambilMendatang, hariIniWib, prosesBerulang } from '@/lib/berulang'
+import { ambilMendatang, hariIniWib, prosesBerulang, tambahHari } from '@/lib/berulang'
 
 const WARNA = ['#4a6fa5', '#2a9d8f', '#8a4f7d', '#7a8b3a', '#5a54a3']
 const WARNA_LAINNYA = '#9aa8a1'
@@ -30,6 +31,20 @@ export default async function Home({
   const akhir = `${geser(bulan, 1)}-01`
   const awalTren = `${geser(bulan, -5)}-01`
 
+  // Periode pembanding: bulan berjalan dibanding tanggal yang sama bulan lalu,
+  // bulan lain dibanding seluruh bulan sebelumnya
+  const hariIni = hariIniWib()
+  const sedangBerjalan = bulan === bulanSekarang()
+  const masaDepan = bulan > bulanSekarang()
+  const bulanLalu = geser(bulan, -1)
+  const awalLalu = `${bulanLalu}-01`
+  const tanggalHariIni = Number(hariIni.slice(8, 10))
+  const batasHari = tambahHari(awalLalu, tanggalHariIni)
+  const akhirBanding = sedangBerjalan && batasHari < awal ? batasHari : awal
+  const konteksBanding = sedangBerjalan
+    ? `tanggal 1-${tanggalHariIni} bulan lalu`
+    : labelBulan(bulanLalu)
+
   const supabase = await createClient()
   const { data: auth } = await supabase.auth.getClaims()
   const userId = auth?.claims.sub ?? ''
@@ -45,6 +60,7 @@ export default async function Home({
     { data: profiles },
     { data: budgets },
     { data: tren },
+    { data: banding },
     mendatang,
   ] = await Promise.all([
     supabase.from('account_balances').select('*'),
@@ -60,6 +76,7 @@ export default async function Home({
     supabase.from('profiles').select('id, nama'),
     supabase.from('budgets').select('category_id, batas').eq('bulan', awal),
     supabase.rpc('ringkasan_bulanan', { dari: awalTren, sampai: akhir }),
+    supabase.rpc('ringkasan_bulanan', { dari: awalLalu, sampai: akhirBanding }),
     ambilMendatang(supabase, 7),
   ])
 
@@ -95,6 +112,11 @@ export default async function Home({
       perKategori.set(key, (perKategori.get(key) ?? 0) + jumlah)
     }
   }
+
+  // Angka pembanding (periode yang sama bulan lalu)
+  const barisLalu = (banding ?? []).find((r) => r.bulan === bulanLalu)
+  const pemasukanLalu = Number(barisLalu?.pemasukan ?? 0)
+  const pengeluaranLalu = Number(barisLalu?.pengeluaran ?? 0)
 
   const rincian = [...perKategori.entries()]
     .map(([id, total]) => ({
@@ -183,7 +205,7 @@ export default async function Home({
         <section className="px-4">
           <UpcomingBills
             items={mendatang}
-            hariIni={hariIniWib()}
+            hariIni={hariIni}
             rekening={namaRekening}
             saldo={saldoMap}
             abaikan={kartuKredit}
@@ -204,6 +226,14 @@ export default async function Home({
               Pemasukan
             </div>
             <p className="mt-2 text-lg font-bold tabular-nums">{rupiah(pemasukan)}</p>
+            {!masaDepan && (
+              <DeltaChip
+                sekarang={pemasukan}
+                lalu={pemasukanLalu}
+                jenis="income"
+                konteks={konteksBanding}
+              />
+            )}
           </div>
           <div className="rounded-2xl bg-card p-4 ring-1 ring-border">
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -213,6 +243,14 @@ export default async function Home({
               Pengeluaran
             </div>
             <p className="mt-2 text-lg font-bold tabular-nums">{rupiah(pengeluaran)}</p>
+            {!masaDepan && (
+              <DeltaChip
+                sekarang={pengeluaran}
+                lalu={pengeluaranLalu}
+                jenis="expense"
+                konteks={konteksBanding}
+              />
+            )}
           </div>
         </div>
 
