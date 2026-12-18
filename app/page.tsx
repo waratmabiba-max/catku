@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { logout } from './login/actions'
 import { MonthNav } from '@/components/month-nav'
 import { TransactionRow } from '@/components/transaction-row'
+import { TrendChart, type TitikTren } from '@/components/trend-chart'
 import { geser, validBulan } from '@/lib/bulan'
 import { rupiah, sapaan } from '@/lib/format'
 import { prosesBerulang } from '@/lib/berulang'
@@ -26,13 +27,15 @@ export default async function Home({
   const bulan = validBulan(bulanParam)
   const awal = `${bulan}-01`
   const akhir = `${geser(bulan, 1)}-01`
+  const awalTren = `${geser(bulan, -5)}-01`
 
   const supabase = await createClient()
   const { data: auth } = await supabase.auth.getClaims()
   const userId = auth?.claims.sub ?? ''
-  
+
+  // Catat transaksi berulang yang sudah jatuh tempo (sebelum data dibaca)
   await prosesBerulang(supabase)
-  
+
   const [
     { data: saldo },
     { data: transaksi },
@@ -40,6 +43,7 @@ export default async function Home({
     { data: accounts },
     { data: profiles },
     { data: budgets },
+    { data: tren },
   ] = await Promise.all([
     supabase.from('account_balances').select('*'),
     supabase
@@ -53,6 +57,7 @@ export default async function Home({
     supabase.from('accounts').select('id, nama'),
     supabase.from('profiles').select('id, nama'),
     supabase.from('budgets').select('category_id, batas').eq('bulan', awal),
+    supabase.rpc('ringkasan_bulanan', { dari: awalTren, sampai: akhir }),
   ])
 
   const rows = transaksi ?? []
@@ -110,6 +115,18 @@ export default async function Home({
 
   const sisaAnggaran = totalBatas - totalPakai
   const persenAnggaran = totalBatas > 0 ? (totalPakai / totalBatas) * 100 : 0
+
+  // Data tren 6 bulan (bulan kosong diisi nol)
+  const trenMap = new Map((tren ?? []).map((r) => [r.bulan, r] as const))
+  const dataTren: TitikTren[] = Array.from({ length: 6 }, (_, i) => {
+    const b = geser(bulan, i - 5)
+    const r = trenMap.get(b)
+    return {
+      bulan: b,
+      pemasukan: Number(r?.pemasukan ?? 0),
+      pengeluaran: Number(r?.pengeluaran ?? 0),
+    }
+  })
 
   const selisih = pemasukan - pengeluaran
   const totalSaldo = saldo?.reduce((s, a) => s + Number(a.saldo ?? 0), 0) ?? 0
@@ -260,14 +277,14 @@ export default async function Home({
         )}
       </section>
 
-      {/* Pengeluaran per kategori */}
+      {/* Komposisi pengeluaran */}
       <section className="space-y-3 px-4">
         <div>
-  <h2 className="font-semibold">Komposisi pengeluaran</h2>
-  <p className="text-xs text-muted-foreground">
-    Persentase dari total pengeluaran bulan ini
-  </p>
-</div>
+          <h2 className="font-semibold">Komposisi pengeluaran</h2>
+          <p className="text-xs text-muted-foreground">
+            Persentase dari total pengeluaran bulan ini
+          </p>
+        </div>
 
         {segmen.length === 0 ? (
           <p className="rounded-2xl bg-card p-4 text-sm text-muted-foreground ring-1 ring-border">
@@ -303,6 +320,17 @@ export default async function Home({
             </ul>
           </div>
         )}
+      </section>
+
+      {/* Tren 6 bulan */}
+      <section className="space-y-3 px-4">
+        <div>
+          <h2 className="font-semibold">Tren 6 bulan</h2>
+          <p className="text-xs text-muted-foreground">
+            Ketuk satu bulan untuk melihat rinciannya
+          </p>
+        </div>
+        <TrendChart data={dataTren} aktif={bulan} />
       </section>
 
       {/* Transaksi terbaru */}

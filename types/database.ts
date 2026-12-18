@@ -302,6 +302,10 @@ export type Database = {
       }
     }
     Functions: {
+      ringkasan_bulanan: {
+        Args: { dari: string; sampai: string }
+        Returns: { bulan: string; pemasukan: number; pengeluaran: number }[]
+      }
       proses_transaksi_berulang: {
         Args: Record<PropertyKey, never>
         Returns: number
