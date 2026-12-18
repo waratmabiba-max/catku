@@ -1,9 +1,11 @@
-import { Pause, Play } from 'lucide-react'
+import Link from 'next/link'
+import { Pause, Pencil, Play } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { PageHeader } from '@/components/page-header'
 import { Notice } from '@/components/notice'
 import { ConfirmDeleteButton } from '@/components/confirm-delete-button'
 import { RecurringForm } from '@/components/recurring-form'
+import { hariIniWib } from '@/lib/berulang'
 import { rupiah, tanggalPendek } from '@/lib/format'
 import { hapusBerulang, ubahStatusBerulang } from './actions'
 
@@ -36,7 +38,6 @@ export default async function BerulangPage({
 
   const namaRekening = new Map(accounts?.map((a) => [a.id, a.nama] as const))
   const namaKategori = new Map(categories?.map((c) => [c.id, c.nama] as const))
-  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' })
 
   return (
     <main>
@@ -62,7 +63,7 @@ export default async function BerulangPage({
             <RecurringForm
               accounts={accounts ?? []}
               categories={categories ?? []}
-              today={today}
+              today={hariIniWib()}
             />
           </div>
         </details>
@@ -104,6 +105,14 @@ export default async function BerulangPage({
                   </div>
 
                   <div className="flex items-center gap-5">
+                    <Link
+                      href={`/akun/berulang/${b.id}/edit`}
+                      className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-pine"
+                    >
+                      <Pencil className="size-4" />
+                      Edit
+                    </Link>
+
                     <form action={ubahStatusBerulang}>
                       <input type="hidden" name="id" value={b.id} />
                       <input type="hidden" name="aktif" value={b.aktif ? '0' : '1'} />

@@ -1,17 +1,29 @@
 'use client'
 
 import { useState } from 'react'
-import { tambahBerulang } from '@/app/akun/berulang/actions'
+import { tambahBerulang, ubahBerulang } from '@/app/akun/berulang/actions'
 import { MoneyInput } from '@/components/money-input'
 import { fieldClass } from '@/lib/ui'
 
 type Tipe = 'expense' | 'income'
 type Frekuensi = 'monthly' | 'weekly'
 
+type Initial = {
+  id: string
+  nama: string
+  tipe: Tipe
+  jumlah: number
+  account_id: string
+  category_id: string | null
+  frekuensi: Frekuensi
+  berikutnya: string
+}
+
 type Props = {
   accounts: { id: string; nama: string }[]
   categories: { id: string; nama: string; tipe: 'income' | 'expense' }[]
   today: string
+  initial?: Initial
 }
 
 const TIPE: { value: Tipe; label: string; aktif: string }[] = [
@@ -24,14 +36,15 @@ const FREKUENSI: { value: Frekuensi; label: string }[] = [
   { value: 'weekly', label: 'Mingguan' },
 ]
 
-export function RecurringForm({ accounts, categories, today }: Props) {
-  const [tipe, setTipe] = useState<Tipe>('expense')
-  const [frekuensi, setFrekuensi] = useState<Frekuensi>('monthly')
+export function RecurringForm({ accounts, categories, today, initial }: Props) {
+  const [tipe, setTipe] = useState<Tipe>(initial?.tipe ?? 'expense')
+  const [frekuensi, setFrekuensi] = useState<Frekuensi>(initial?.frekuensi ?? 'monthly')
 
   return (
-    <form action={tambahBerulang} className="space-y-4">
+    <form action={initial ? ubahBerulang : tambahBerulang} className="space-y-4">
       <input type="hidden" name="tipe" value={tipe} />
       <input type="hidden" name="frekuensi" value={frekuensi} />
+      {initial && <input type="hidden" name="id" value={initial.id} />}
 
       <div className="grid grid-cols-2 rounded-full bg-muted p-1">
         {TIPE.map((t) => (
@@ -54,6 +67,7 @@ export function RecurringForm({ accounts, categories, today }: Props) {
           id="b-nama"
           name="nama"
           required
+          defaultValue={initial?.nama ?? ''}
           placeholder="Misalnya: Listrik PLN"
           className={fieldClass}
         />
@@ -61,12 +75,18 @@ export function RecurringForm({ accounts, categories, today }: Props) {
 
       <div className="space-y-1.5">
         <label htmlFor="b-jumlah" className="text-sm font-medium">Jumlah (Rp)</label>
-        <MoneyInput id="b-jumlah" name="jumlah" />
+        <MoneyInput id="b-jumlah" name="jumlah" defaultValue={initial?.jumlah} />
       </div>
 
       <div className="space-y-1.5">
         <label htmlFor="b-akun" className="text-sm font-medium">Rekening</label>
-        <select id="b-akun" name="account_id" required defaultValue="" className={fieldClass}>
+        <select
+          id="b-akun"
+          name="account_id"
+          required
+          defaultValue={initial?.account_id ?? ''}
+          className={fieldClass}
+        >
           <option value="">Pilih rekening</option>
           {accounts.map((a) => (
             <option key={a.id} value={a.id}>{a.nama}</option>
@@ -80,7 +100,7 @@ export function RecurringForm({ accounts, categories, today }: Props) {
           key={tipe}
           id="b-kategori"
           name="category_id"
-          defaultValue=""
+          defaultValue={initial?.tipe === tipe ? (initial.category_id ?? '') : ''}
           className={fieldClass}
         >
           <option value="">Tanpa kategori</option>
@@ -111,12 +131,14 @@ export function RecurringForm({ accounts, categories, today }: Props) {
       </div>
 
       <div className="space-y-1.5">
-        <label htmlFor="b-mulai" className="text-sm font-medium">Tanggal pertama</label>
+        <label htmlFor="b-mulai" className="text-sm font-medium">
+          {initial ? 'Jatuh tempo berikutnya' : 'Tanggal pertama'}
+        </label>
         <input
           id="b-mulai"
           name="mulai"
           type="date"
-          defaultValue={today}
+          defaultValue={initial?.berikutnya ?? today}
           required
           className={fieldClass}
         />
@@ -124,12 +146,12 @@ export function RecurringForm({ accounts, categories, today }: Props) {
           {frekuensi === 'monthly'
             ? 'Dicatat tiap bulan di tanggal yang sama (menyesuaikan bulan yang lebih pendek).'
             : 'Dicatat tiap 7 hari di hari yang sama.'}{' '}
-          Kalau tanggal pertama sudah lewat, transaksi sebelumnya ikut dicatat.
+          Kalau tanggalnya sudah lewat, transaksi sejak tanggal itu ikut dicatat.
         </p>
       </div>
 
       <button className="h-12 w-full rounded-xl bg-pine font-semibold text-white">
-        Simpan aturan
+        {initial ? 'Simpan perubahan' : 'Simpan aturan'}
       </button>
     </form>
   )
