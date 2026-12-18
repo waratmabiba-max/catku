@@ -5,9 +5,10 @@ import { logout } from './login/actions'
 import { MonthNav } from '@/components/month-nav'
 import { TransactionRow } from '@/components/transaction-row'
 import { TrendChart, type TitikTren } from '@/components/trend-chart'
+import { UpcomingBills } from '@/components/upcoming-bills'
 import { geser, validBulan } from '@/lib/bulan'
 import { rupiah, sapaan } from '@/lib/format'
-import { prosesBerulang } from '@/lib/berulang'
+import { ambilMendatang, hariIniWib, prosesBerulang } from '@/lib/berulang'
 
 const WARNA = ['#4a6fa5', '#2a9d8f', '#8a4f7d', '#7a8b3a', '#5a54a3']
 const WARNA_LAINNYA = '#9aa8a1'
@@ -44,6 +45,7 @@ export default async function Home({
     { data: profiles },
     { data: budgets },
     { data: tren },
+    mendatang,
   ] = await Promise.all([
     supabase.from('account_balances').select('*'),
     supabase
@@ -58,6 +60,7 @@ export default async function Home({
     supabase.from('profiles').select('id, nama'),
     supabase.from('budgets').select('category_id, batas').eq('bulan', awal),
     supabase.rpc('ringkasan_bulanan', { dari: awalTren, sampai: akhir }),
+    ambilMendatang(supabase, 7),
   ])
 
   const rows = transaksi ?? []
@@ -164,6 +167,13 @@ export default async function Home({
           ))}
         </div>
       </section>
+
+      {/* Akan datang (selalu dihitung dari hari ini) */}
+      {mendatang.length > 0 && (
+        <section className="px-4">
+          <UpcomingBills items={mendatang} hariIni={hariIniWib()} rekening={namaRekening} />
+        </section>
+      )}
 
       {/* Ringkasan bulan */}
       <section className="space-y-3 px-4">
