@@ -196,6 +196,91 @@ export type Database = {
           },
         ]
       }
+      savings_entries: {
+        Row: {
+          catatan: string | null
+          created_at: string
+          dicatat_oleh: string
+          goal_id: string
+          id: string
+          jumlah: number
+          tanggal: string
+          tipe: Database["public"]["Enums"]["tipe_setoran"]
+        }
+        ComputedFields: never
+        Insert: {
+          catatan?: string | null
+          created_at?: string
+          dicatat_oleh?: string
+          goal_id: string
+          id?: string
+          jumlah: number
+          tanggal?: string
+          tipe: Database["public"]["Enums"]["tipe_setoran"]
+        }
+        Update: {
+          catatan?: string | null
+          created_at?: string
+          dicatat_oleh?: string
+          goal_id?: string
+          id?: string
+          jumlah?: number
+          tanggal?: string
+          tipe?: Database["public"]["Enums"]["tipe_setoran"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "savings_entries_dicatat_oleh_fkey"
+            columns: ["dicatat_oleh"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "savings_entries_goal_id_fkey"
+            columns: ["goal_id"]
+            isOneToOne: false
+            referencedRelation: "savings_goals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      savings_goals: {
+        Row: {
+          created_at: string
+          dibuat_oleh: string
+          id: string
+          nama: string
+          target: number
+          tenggat: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          dibuat_oleh?: string
+          id?: string
+          nama: string
+          target: number
+          tenggat?: string | null
+        }
+        Update: {
+          created_at?: string
+          dibuat_oleh?: string
+          id?: string
+          nama?: string
+          target?: number
+          tenggat?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "savings_goals_dibuat_oleh_fkey"
+            columns: ["dibuat_oleh"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       transactions: {
         Row: {
           account_id: string
@@ -302,19 +387,24 @@ export type Database = {
       }
     }
     Functions: {
-      ringkasan_bulanan: {
-        Args: { dari: string; sampai: string }
-        Returns: { bulan: string; pemasukan: number; pengeluaran: number }[]
-      }
       proses_transaksi_berulang: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      ringkasan_bulanan: {
+        Args: { dari: string; sampai: string }
+        Returns: {
+          bulan: string
+          pemasukan: number
+          pengeluaran: number
+        }[]
       }
     }
     Enums: {
       frekuensi_berulang: "weekly" | "monthly"
       tipe_kategori: "income" | "expense"
       tipe_rekening: "cash" | "bank" | "ewallet" | "kartu_kredit"
+      tipe_setoran: "deposit" | "withdraw"
       tipe_transaksi: "income" | "expense" | "transfer"
     }
     CompositeTypes: {
@@ -446,6 +536,7 @@ export const Constants = {
       frekuensi_berulang: ["weekly", "monthly"],
       tipe_kategori: ["income", "expense"],
       tipe_rekening: ["cash", "bank", "ewallet", "kartu_kredit"],
+      tipe_setoran: ["deposit", "withdraw"],
       tipe_transaksi: ["income", "expense", "transfer"],
     },
   },

@@ -5,6 +5,7 @@ import { logout } from './login/actions'
 import { DeltaChip } from '@/components/delta-chip'
 import { DeltaKecil } from '@/components/delta-kecil'
 import { MonthNav } from '@/components/month-nav'
+import { SavingsSummary } from '@/components/savings-summary'
 import { TransactionRow } from '@/components/transaction-row'
 import { TrendChart, type TitikTren } from '@/components/trend-chart'
 import { UpcomingBills } from '@/components/upcoming-bills'
@@ -12,6 +13,7 @@ import { pengeluaranPerKategori } from '@/lib/banding'
 import { bulanSekarang, geser, labelBulan, validBulan } from '@/lib/bulan'
 import { rupiah, sapaan } from '@/lib/format'
 import { ambilMendatang, hariIniWib, prosesBerulang, tambahHari } from '@/lib/berulang'
+import { ambilTerkumpul } from '@/lib/tabungan'
 
 const WARNA = ['#4a6fa5', '#2a9d8f', '#8a4f7d', '#7a8b3a', '#5a54a3']
 const WARNA_LAINNYA = '#9aa8a1'
@@ -63,8 +65,10 @@ export default async function Home({
     { data: budgets },
     { data: tren },
     { data: banding },
+    { data: tujuan },
     mendatang,
     perKategoriLalu,
+    terkumpulTujuan,
   ] = await Promise.all([
     supabase.from('account_balances').select('*'),
     supabase
@@ -80,8 +84,10 @@ export default async function Home({
     supabase.from('budgets').select('category_id, batas').eq('bulan', awal),
     supabase.rpc('ringkasan_bulanan', { dari: awalTren, sampai: akhir }),
     supabase.rpc('ringkasan_bulanan', { dari: awalLalu, sampai: akhirBanding }),
+    supabase.from('savings_goals').select('*'),
     ambilMendatang(supabase, 7),
     pengeluaranPerKategori(supabase, awalLalu, akhirBanding),
+    ambilTerkumpul(supabase),
   ])
 
   const rows = transaksi ?? []
@@ -360,6 +366,11 @@ export default async function Home({
             )}
           </div>
         )}
+      </section>
+
+      {/* Tujuan tabungan */}
+      <section className="px-4">
+        <SavingsSummary goals={tujuan ?? []} terkumpul={terkumpulTujuan} hariIni={hariIni} />
       </section>
 
       {/* Komposisi pengeluaran */}
